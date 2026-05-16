@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { 
   Zap, 
@@ -10,9 +10,65 @@ import {
   Plus
 } from 'lucide-react';
 import { MetricsCard, WorkflowCard, AgentStatusCard, StatusBadge } from '../components/DashboardComponents';
-import { workflows, agents, articles, publishingLogs } from '../data/mockData';
+import { workflowService, articleService, logService } from '../services/api';
+import { agents as mockAgents } from '../data/mockData';
+import { Link, useNavigate } from 'react-router-dom';
 
 const Dashboard = () => {
+  const navigate = useNavigate();
+  const [workflows, setWorkflows] = useState([]);
+  const [articles, setArticles] = useState([]);
+  const [publishingLogs, setPublishingLogs] = useState([]);
+  const [agents, setAgents] = useState(mockAgents);
+  const [isTriggering, setIsTriggering] = useState(false);
+
+  const handleNewWorkflow = async () => {
+    setIsTriggering(true);
+    try {
+      const testEvents = [
+        { title: "Apple Announces Secret Neural Link Integration", source: "Silicon Valley Insider", url: "https://example.com/apple" },
+        { title: "Quantum Computing Breakthrough in Cryptography", source: "Tech Crunch", url: "https://example.com/quantum" },
+        { title: "SpaceX Successfully Lands Starship on Mars", source: "Space.com", url: "https://example.com/mars" }
+      ];
+      const randomEvent = testEvents[Math.floor(Math.random() * testEvents.length)];
+      
+      const response = await workflowService.trigger(randomEvent);
+      
+      if (response && response.data && response.data.workflow_id) {
+        navigate(`/workflow/${response.data.workflow_id}`);
+      }
+    } catch (err) {
+      console.error("Failed to trigger workflow", err);
+      let errorMsg = err.message;
+      if (err.response && err.response.data) {
+        errorMsg = JSON.stringify(err.response.data);
+      }
+      window.alert(`Failed to start new workflow! Error: ${errorMsg}`);
+    } finally {
+      setTimeout(() => setIsTriggering(false), 1000);
+    }
+  };
+
+  useEffect(() => {
+    const fetchData = async () => {
+      try {
+        const wfRes = await workflowService.getAll();
+        const artRes = await articleService.getAll();
+        const logRes = await logService.getAll();
+        
+        setWorkflows(wfRes.data || []);
+        setArticles(artRes.data || []);
+        setPublishingLogs(logRes.data || []);
+      } catch (err) {
+        console.error("Failed to fetch data:", err);
+      }
+    };
+    
+    fetchData();
+    const interval = setInterval(fetchData, 3000);
+    return () => clearInterval(interval);
+  }, []);
+
   return (
     <div className="space-y-8 max-w-7xl mx-auto">
       {/* Header Section */}
@@ -25,9 +81,13 @@ const Dashboard = () => {
           <button className="px-4 py-2 bg-secondary text-foreground rounded-xl font-medium text-sm hover:bg-secondary/80 transition-colors">
             System Config
           </button>
-          <button className="flex items-center gap-2 px-4 py-2 bg-primary text-primary-foreground rounded-xl font-medium text-sm hover:opacity-90 transition-all shadow-lg shadow-primary/20">
-            <Plus className="w-4 h-4" />
-            New Workflow
+          <button 
+            onClick={handleNewWorkflow}
+            disabled={isTriggering}
+            className={`flex items-center gap-2 px-4 py-2 bg-primary text-primary-foreground rounded-xl font-medium text-sm hover:opacity-90 transition-all shadow-lg shadow-primary/20 ${isTriggering ? 'opacity-70 cursor-not-allowed' : ''}`}
+          >
+            {isTriggering ? <Activity className="w-4 h-4 animate-spin" /> : <Plus className="w-4 h-4" />}
+            {isTriggering ? 'Initializing...' : 'New Workflow'}
           </button>
         </div>
       </div>
@@ -83,7 +143,9 @@ const Dashboard = () => {
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.4 }}
               >
-                <WorkflowCard workflow={wf} />
+                <Link to={`/workflow/${wf.id}`} className="block h-full">
+                  <WorkflowCard workflow={wf} />
+                </Link>
               </motion.div>
             ))}
           </div>
@@ -107,10 +169,10 @@ const Dashboard = () => {
                   <div className="flex-1">
                     <h4 className="font-semibold text-lg leading-tight mb-1">{article.title}</h4>
                     <div className="flex items-center gap-3 text-xs text-muted-foreground">
-                      <span>{new Date(article.publishedAt).toLocaleDateString()}</span>
+                      <span>{new Date(article.published_at || article.publishedAt).toLocaleDateString()}</span>
                       <span>•</span>
                       <div className="flex items-center gap-1.5">
-                        {article.platforms.map(p => (
+                        {(article.platforms || ['telegram']).map(p => (
                           <span key={p} className="capitalize px-1.5 py-0.5 bg-secondary rounded text-[10px]">{p}</span>
                         ))}
                       </div>
@@ -159,9 +221,9 @@ const Dashboard = () => {
                   <div className="flex-1">
                     <div className="flex items-center justify-between mb-0.5">
                       <span className="text-xs font-bold text-foreground capitalize">{log.platform}</span>
-                      <span className="text-[10px] text-muted-foreground">{log.timestamp}</span>
+                      <span className="text-[10px] text-muted-foreground">{new Date(log.timestamp).toLocaleTimeString()}</span>
                     </div>
-                    <p className="text-xs text-muted-foreground line-clamp-1">{log.message}</p>
+                    <p className="text-xs text-muted-foreground line-clamp-1">{log.message || log.content}</p>
                   </div>
                 </div>
               ))}

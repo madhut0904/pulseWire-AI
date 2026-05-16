@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { 
@@ -14,54 +14,111 @@ import {
   Cpu
 } from 'lucide-react';
 import { StatusBadge } from '../components/DashboardComponents';
+import { workflowService } from '../services/api';
 
 const WorkflowDetails = () => {
   const { id } = useParams();
+  const [workflow, setWorkflow] = useState(null);
+  const [traces, setTraces] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [errorMsg, setErrorMsg] = useState(null);
 
+  useEffect(() => {
+    const fetchDetails = async () => {
+      try {
+        const res = await workflowService.getById(id);
+        if (res.data && res.data.workflow) {
+          setWorkflow(res.data.workflow);
+          setTraces(res.data.traces || []);
+          setErrorMsg(null);
+        } else if (res.data) {
+          setWorkflow(res.data);
+          setErrorMsg(null);
+        }
+      } catch (err) {
+        console.error("Failed to fetch workflow details", err);
+        setErrorMsg(err.message || String(err));
+      } finally {
+        setLoading(false);
+      }
+    };
+    
+    // Force stop loading after 5 seconds just in case it hangs
+    const fallbackTimer = setTimeout(() => {
+      setLoading(false);
+      setErrorMsg("Request timed out or hung on the frontend.");
+    }, 5000);
+
+    fetchDetails();
+    const interval = setInterval(fetchDetails, 2000);
+    return () => {
+      clearInterval(interval);
+      clearTimeout(fallbackTimer);
+    };
+  }, [id]);
+
+  if (loading) {
+    return (
+      <div className="text-center py-20 text-muted-foreground">
+        Loading workflow data for ID: {id}...
+        <br />
+        <span className="text-xs mt-2 opacity-50">If this hangs for more than 5 seconds, there is a network issue.</span>
+      </div>
+    );
+  }
+
+  if (!workflow) {
+    return (
+      <div className="text-center py-20 text-muted-foreground">
+        <h2 className="text-xl font-bold text-red-500 mb-2">Workflow not found.</h2>
+        <p>Attempted ID: {id}</p>
+        {errorMsg && <p className="mt-4 text-sm text-red-400">Error Details: {errorMsg}</p>}
+      </div>
+    );
+  }
+
+  // Derive steps based on current progress
   const steps = [
     { 
       id: 1, 
       name: 'Event Detection', 
       agent: 'NewsScanner', 
-      status: 'success', 
-      time: '14:20:05', 
-      logs: 'Detected high-velocity signals from @Reuters and @Bloomberg regarding AI policy.',
+      status: workflow.progress >= 5 ? 'success' : 'pending', 
       icon: Search
     },
     { 
       id: 2, 
       name: 'Source Verification', 
       agent: 'SourceVerifier', 
-      status: 'success', 
-      time: '14:21:12', 
-      logs: 'Verified 12/12 primary sources. Trust score: 0.992.',
+      status: workflow.progress >= 20 ? (workflow.progress > 20 ? 'success' : 'active') : 'pending', 
       icon: ShieldCheck
     },
     { 
       id: 3, 
       name: 'Deep Research', 
       agent: 'DeepResearcher', 
-      status: 'active', 
-      time: '14:22:30', 
-      logs: 'Analyzing 42-page draft regulation document. Identifying key impact areas...',
+      status: workflow.progress >= 40 ? (workflow.progress > 40 ? 'success' : 'active') : 'pending', 
       icon: Cpu
     },
     { 
       id: 4, 
       name: 'Article Generation', 
       agent: 'ContentGenie', 
-      status: 'pending', 
-      time: 'Waiting', 
-      logs: 'Queued - awaiting research completion.',
+      status: workflow.progress >= 60 ? (workflow.progress > 60 ? 'success' : 'active') : 'pending', 
       icon: FileText
     },
     { 
       id: 5, 
+      name: 'Social Media Strategy', 
+      agent: 'SocialPostAgent', 
+      status: workflow.progress >= 80 ? (workflow.progress > 80 ? 'success' : 'active') : 'pending', 
+      icon: Activity
+    },
+    { 
+      id: 6, 
       name: 'Multi-Platform Publishing', 
       agent: 'PubMaster', 
-      status: 'pending', 
-      time: 'Waiting', 
-      logs: 'Queued for Telegram, Discord, and Reddit.',
+      status: workflow.progress >= 90 ? (workflow.progress >= 100 ? 'success' : 'active') : 'pending', 
       icon: Share2
     }
   ];
@@ -81,10 +138,10 @@ const WorkflowDetails = () => {
             </div>
             <div>
               <div className="flex items-center gap-3">
-                <h1 className="text-2xl font-bold">Global Tech Breakdown</h1>
-                <StatusBadge status="active" />
+                <h1 className="text-2xl font-bold">{workflow.title}</h1>
+                <StatusBadge status={workflow.status} />
               </div>
-              <p className="text-muted-foreground text-sm mt-1">Workflow ID: <code className="bg-secondary px-1.5 py-0.5 rounded text-foreground">{id}</code> • Initiated 2 minutes ago</p>
+              <p className="text-muted-foreground text-sm mt-1">Workflow ID: <code className="bg-secondary px-1.5 py-0.5 rounded text-foreground">{id}</code> • Progress: {workflow.progress}%</p>
             </div>
           </div>
           <div className="flex items-center gap-3">
@@ -137,15 +194,11 @@ const WorkflowDetails = () => {
                         <h4 className={`font-bold text-lg ${step.status === 'pending' ? 'text-muted-foreground' : 'text-foreground'}`}>
                           {step.name}
                         </h4>
-                        <span className="text-xs font-mono text-muted-foreground">{step.time}</span>
                       </div>
                       <div className="flex items-center gap-2 mb-3">
                         <span className="text-xs font-bold uppercase tracking-wider text-primary">{step.agent}</span>
                         <span className="text-muted-foreground">•</span>
                         <StatusBadge status={step.status} />
-                      </div>
-                      <div className="bg-secondary/30 rounded-xl p-4 border border-border/50 text-sm text-muted-foreground leading-relaxed italic">
-                        "{step.logs}"
                       </div>
                     </div>
                   </motion.div>
@@ -163,12 +216,20 @@ const WorkflowDetails = () => {
               <h3 className="font-bold">System Trace</h3>
             </div>
             <div className="space-y-3 font-mono text-[11px] leading-tight">
-              <div className="p-3 bg-black/90 text-green-400 rounded-lg border border-white/10 overflow-hidden">
-                <div className="mb-1 opacity-50">[14:20:05] SCAN_INIT ...</div>
-                <div className="mb-1 text-blue-400">FINDING BREAKING NEWS: AI POLICY</div>
-                <div className="mb-1 text-yellow-400">VERIFYING SOURCES: 12 FOUND</div>
-                <div className="mb-1 text-white animate-pulse">&gt; ANALYZING DOCUMENT_REF_42...</div>
-                <div className="mt-4 opacity-50 italic">Listening for new events...</div>
+              <div className="p-3 bg-black/90 text-green-400 rounded-lg border border-white/10 overflow-hidden max-h-64 overflow-y-auto">
+                {traces.length === 0 ? (
+                  <div className="opacity-50">Waiting for trace data...</div>
+                ) : (
+                  traces.map((trace, idx) => (
+                    <div key={idx} className="mb-2">
+                      <span className="opacity-50">[{new Date(trace.timestamp).toLocaleTimeString()}]</span>{" "}
+                      <span className="text-blue-400">[{trace.agent}]</span>{" "}
+                      <span className="text-yellow-400">{trace.event}</span>
+                      <div className="text-white mt-0.5 whitespace-pre-wrap">{trace.logs}</div>
+                    </div>
+                  ))
+                )}
+                {workflow.status !== 'completed' && <div className="mt-4 opacity-50 italic animate-pulse">Listening for new events...</div>}
               </div>
             </div>
             <p className="text-xs text-muted-foreground">Omium trace visualization for debugging agent reasoning steps.</p>

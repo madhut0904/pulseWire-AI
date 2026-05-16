@@ -19,7 +19,7 @@ const Sidebar = ({ isOpen, toggle }) => {
   
   const menuItems = [
     { name: 'Dashboard', path: '/dashboard', icon: LayoutDashboard },
-    { name: 'Workflows', path: '/workflow/active', icon: GitBranch },
+    { name: 'Workflows', path: '/workflows', icon: GitBranch },
     { name: 'Articles', path: '/articles', icon: FileText },
     { name: 'Publishing Logs', path: '/logs', icon: History },
   ];

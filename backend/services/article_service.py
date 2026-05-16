@@ -12,10 +12,10 @@ class ArticleService:
     @staticmethod
     async def get_all():
         database = await get_database()
-        cursor = database["articles"].find().sort("published_at", -1)
+        cursor = database["articles"].find({}, {"_id": 0}).sort("published_at", -1)
         return await cursor.to_list(length=100)
 
     @staticmethod
     async def get_by_workflow(workflow_id: str):
         database = await get_database()
-        return await database["articles"].find_one({"workflow_id": workflow_id})
+        return await database["articles"].find_one({"workflow_id": workflow_id}, {"_id": 0})

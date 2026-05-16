@@ -1,6 +1,7 @@
 from fastapi import APIRouter, BackgroundTasks, HTTPException
 from models.schemas import WebhookRequest, Workflow
 from services.workflow_service import WorkflowService
+from services.workflow_orchestrator import WorkflowOrchestrator
 from services.trace_service import TraceService
 from typing import List
 
@@ -18,8 +19,8 @@ async def trigger_news_workflow(request: WebhookRequest, background_tasks: Backg
         url=request.url
     )
     
-    # 2. Start Async Execution
-    background_tasks.add_task(WorkflowService.execute_autonomous_workflow, workflow.id)
+    # 2. Start Async Execution using Orchestrator
+    background_tasks.add_task(WorkflowOrchestrator.run_full_pipeline, workflow.id)
     
     return {
         "message": "Workflow initiated successfully",

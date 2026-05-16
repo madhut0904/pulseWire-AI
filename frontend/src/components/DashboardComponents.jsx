@@ -43,11 +43,11 @@ export const WorkflowCard = ({ workflow }) => {
             <GitBranch className={`w-5 h-5 ${isCompleted ? 'text-green-500' : 'text-primary'}`} />
           </div>
           <div>
-            <h4 className="font-semibold text-foreground group-hover:text-primary transition-colors">{workflow.name}</h4>
+            <h4 className="font-semibold text-foreground group-hover:text-primary transition-colors">{workflow.title || "Unknown Event"}</h4>
             <div className="flex items-center gap-2 text-xs text-muted-foreground">
-              <span className="capitalize">{workflow.type}</span>
+              <span className="capitalize">{workflow.source || "PulseWire System"}</span>
               <span>•</span>
-              <span>{workflow.timestamp}</span>
+              <span>{new Date(workflow.created_at || new Date()).toLocaleTimeString()}</span>
             </div>
           </div>
         </div>
@@ -58,8 +58,8 @@ export const WorkflowCard = ({ workflow }) => {
 
       <div className="space-y-4">
         <div className="flex items-center justify-between text-xs">
-          <span className="text-muted-foreground">Active Agent: <span className="text-foreground font-medium">{workflow.agent}</span></span>
-          <span className="font-medium text-primary">{workflow.progress}%</span>
+          <span className="text-muted-foreground">Active Agent: <span className="text-foreground font-medium">{workflow.current_agent || "System"}</span></span>
+          <span className="font-medium text-primary">{workflow.progress || 0}%</span>
         </div>
         
         <div className="h-1.5 w-full bg-secondary rounded-full overflow-hidden">

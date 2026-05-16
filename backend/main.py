@@ -4,13 +4,23 @@ from fastapi.middleware.cors import CORSMiddleware
 from dotenv import load_dotenv
 from database.mongodb import db
 from routes import workflow_routes, content_routes
+from contextlib import asynccontextmanager
 
 load_dotenv()
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    # Startup: Connect to DB
+    await db.connect()
+    yield
+    # Shutdown: Close DB connection
+    await db.close()
 
 app = FastAPI(
     title="PulseWire AI Backend",
     description="Autonomous AI journalism and multi-platform publishing platform",
-    version="1.0.0"
+    version="1.0.0",
+    lifespan=lifespan
 )
 
 # CORS Configuration
@@ -22,15 +32,6 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
-
-# Database Events
-@app.on_event("startup")
-async def startup_db_client():
-    await db.connect()
-
-@app.on_event("shutdown")
-async def shutdown_db_client():
-    await db.close()
 
 # Routes
 app.include_router(workflow_routes.router, tags=["Workflows"])

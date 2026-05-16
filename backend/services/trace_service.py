@@ -20,5 +20,5 @@ class TraceService:
     @staticmethod
     async def get_by_workflow(workflow_id: str):
         database = await get_database()
-        cursor = database["traces"].find({"workflow_id": workflow_id}).sort("timestamp", 1)
+        cursor = database["traces"].find({"workflow_id": workflow_id}, {"_id": 0}).sort("timestamp", 1)
         return await cursor.to_list(length=100)
